@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Filtered JSON Report Severity Counts (#204)**: `export_report_json()` now derives `findings_by_severity` from the findings included in the export, so filtered reports no longer mix a filtered `total_findings` with unfiltered severity counts. Added regression tests for fully and partially filtered findings in `tests/unit/test_exporters.py`.
 - **Dead-Code Report Output (#119)**: `buttress deadcode scan -o` writes the report to the requested file and prints the terminal report only once.
 - `public_interface` and `module_policy` now honor `ignore_imports` and `unmatched_ignore_severity`, including overlapping ignore rules (#115).
 - **`report --external` Changed Internal Dependency Counts (#149)**: `buttress report --external` no longer enables `include_external` on the scan, so standard-library and third-party modules are no longer added to the direct and transitive dependency lists and totals. Third-party imports are still reported under `external_dependencies`, with a regression test in `tests/unit/test_cli_commands.py`.
