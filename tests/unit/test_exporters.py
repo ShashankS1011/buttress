@@ -272,3 +272,27 @@ class TestExporters:
         }
         assert sum(data["findings_by_severity"].values()) == data["total_findings"]
 
+    def test_export_report_json_counts_empty_filtered_findings(self) -> None:
+        error = self._report_finding("error-1", Severity.ERROR)
+        summary = EvaluationSummary(
+            results=(
+                ContractResult(
+                    contract_name="layers",
+                    contract_type="layers",
+                    passed=False,
+                    findings=(error,),
+                ),
+            )
+        )
+
+        data = json.loads(export_report_json([], summary))
+
+        assert data["total_findings"] == 0
+        assert data["findings"] == []
+        assert data["findings_by_severity"] == {
+            "error": 0,
+            "warning": 0,
+            "info": 0,
+            "hint": 0,
+        }
+
