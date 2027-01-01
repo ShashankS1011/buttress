@@ -310,3 +310,17 @@ def test_ignore_imports_suppresses_actual_layer_breach():
     ).evaluate(graph)
     assert result.passed
     assert result.findings == ()
+
+
+def test_exhaustive_nested_containers_populated_before_check():
+    graph = DependencyGraph(
+        nodes={"pkg", "pkg.a", "pkg.b", "pkg.sub", "pkg.sub.a"},
+        edges={},
+    )
+    result = LayersContract(
+        "N",
+        layers=["a", "b"],
+        containers=["pkg", "pkg.sub"],
+        exhaustive=True,
+    ).evaluate(graph)
+    assert not any(f.id == "unassigned_layer_pkg.sub" for f in result.findings)
