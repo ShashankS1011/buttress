@@ -7,6 +7,7 @@ canonical buttress.toml format.
 from __future__ import annotations
 
 import configparser
+import copy
 from typing import Any
 
 import tomli_w
@@ -164,12 +165,12 @@ def migrate_import_linter_ini(ini_content: str) -> dict[str, Any]:
             if "depth" in sec:
                 c_dict["max_depth"] = sec.getint("depth")
 
-        ancestors = c_dict.pop("_ancestors", [])
+        ancestors = list(dict.fromkeys(c_dict.pop("_ancestors", [])))
         if len(ancestors) <= 1:
             buttress_config["contracts"].append(c_dict)
         else:
             for index, ancestor in enumerate(ancestors):
-                expanded = dict(c_dict)
+                expanded = copy.deepcopy(c_dict)
                 expanded["parent_package"] = ancestor
                 if index:
                     expanded["name"] = f"{c_dict['name']} ({ancestor})"

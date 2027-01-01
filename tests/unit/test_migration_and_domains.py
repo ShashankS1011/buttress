@@ -198,6 +198,9 @@ type = acyclic_siblings
 ancestors =
     myapp.api
     myapp.core
+    myapp.api
+ignore_imports =
+    myapp.api.a -> myapp.api.b
 """
     contracts = migrate_import_linter_ini(ini_content)["contracts"]
 
@@ -211,6 +214,7 @@ ancestors =
     ]
     assert all("ancestors" not in contract for contract in contracts)
     assert all("_ancestors" not in contract for contract in contracts)
+    assert contracts[0]["ignore_imports"] is not contracts[1]["ignore_imports"]
 
 
 def test_migrate_tach_toml() -> None:
