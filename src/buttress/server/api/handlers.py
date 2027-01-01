@@ -60,6 +60,13 @@ def register_api_routes(router: Router, project: Project) -> None:
         cfg_path = getattr(project, "config_path", None)
         return Path(cfg_path) if cfg_path else (project.project_root / "buttress.toml")
 
+    def active_baseline_label() -> str:
+        baseline_path = project.baseline_path
+        try:
+            return baseline_path.relative_to(project.project_root.resolve()).as_posix()
+        except ValueError:
+            return baseline_path.name
+
     @router.get("/api/v1/project")
     def get_project(req: Request) -> Response:
         """Return project metadata, discovered packages, and high-level counts."""
@@ -519,12 +526,20 @@ def register_api_routes(router: Router, project: Project) -> None:
         """Return baseline file status, metadata, and all stored entry records."""
         try:
             baseline = project.baseline
+            baseline_file = active_baseline_label()
             if baseline is None:
-                return json_response({"exists": False, "count": 0, "created_at": None, "entries": []})
+                return json_response({
+                    "exists": False,
+                    "count": 0,
+                    "created_at": None,
+                    "baseline_file": baseline_file,
+                    "entries": [],
+                })
             return json_response({
                 "exists": True,
                 "count": len(baseline.entries),
                 "created_at": baseline.generated_at,
+                "baseline_file": baseline_file,
                 "entries": [e.to_dict() for e in baseline.entries.values()],
             })
         except ConfigurationError as exc:
@@ -540,6 +555,7 @@ def register_api_routes(router: Router, project: Project) -> None:
             return json_response({
                 "status": "success",
                 "count": len(baseline.entries),
+                "baseline_file": active_baseline_label(),
                 "entries": [e.to_dict() for e in baseline.entries.values()],
             })
         except UnresolvedModuleError as exc:
@@ -585,7 +601,11 @@ def register_api_routes(router: Router, project: Project) -> None:
         """Preview dependency synchronization proposals."""
         try:
             proposals, changed = project.sync(dry_run=True)
-            return json_response({"proposals": proposals, "changed": changed})
+            return json_response({
+                "proposals": proposals,
+                "changed": changed,
+                "config_file": active_config_file().name,
+            })
         except Exception as exc:
             return error_response(f"Failed to preview sync: {exc}", status_code=500)
 
@@ -594,7 +614,12 @@ def register_api_routes(router: Router, project: Project) -> None:
         """Apply dependency synchronization proposals atomically to configuration."""
         try:
             proposals, changed = project.sync(dry_run=False)
-            return json_response({"status": "applied", "changed": changed, "proposals": proposals})
+            return json_response({
+                "status": "applied",
+                "changed": changed,
+                "proposals": proposals,
+                "config_file": active_config_file().name,
+            })
         except Exception as exc:
             return error_response(f"Failed to apply sync: {exc}", status_code=500)
 

@@ -2305,3 +2305,116 @@ max_count = 5
         finally:
             context.close()
             server.stop()
+
+    def test_web_ui_polish_fixes_issue_266(
+        self, audit_project: tuple[ButtressServer, str, Path], browser: Browser
+    ) -> None:
+        """Verify #266: Help tab bar wraps at 390px, Violations preserves rule filter, Undo reflects failed verification, and dynamic labels."""
+        _, url, _ = audit_project
+
+        # 1. Help .tab-bar wraps within 390px viewport with no clipping or horizontal overflow
+        mobile_ctx = browser.new_context(viewport={"width": 390, "height": 844})
+        mobile_page = mobile_ctx.new_page()
+        try:
+            mobile_page.goto(f"{url}#settings", wait_until="networkidle")
+            mobile_page.locator("[data-set-tab='help']").click()
+            mobile_page.wait_for_selector("#settings-panel-host .tab-bar", state="visible")
+            metrics = mobile_page.evaluate(
+                """() => {
+                    const bar = document.querySelector('#settings-panel-host .tab-bar');
+                    const rect = bar.getBoundingClientRect();
+                    return {
+                        right: rect.right,
+                        innerWidth: window.innerWidth,
+                        scrollWidth: document.documentElement.scrollWidth,
+                        flexWrap: getComputedStyle(bar).flexWrap,
+                    };
+                }"""
+            )
+            assert metrics["flexWrap"] == "wrap"
+            assert metrics["right"] <= metrics["innerWidth"] + 1, f"Help tab-bar clipped: {metrics}"
+            assert metrics["scrollWidth"] <= metrics["innerWidth"] + 1, f"Horizontal overflow: {metrics}"
+        finally:
+            mobile_ctx.close()
+
+        # 2. Violations preserves selected rule filter across Re-run Check
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+        page = ctx.new_page()
+        console_errors: list[str] = []
+        page_errors: list[str] = []
+        page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+        page.on("pageerror", lambda err: page_errors.append(str(err)))
+        try:
+            page.goto(f"{url}#violations", wait_until="networkidle")
+            rule_select = page.locator("#vio-rule-filter")
+            rule_select.wait_for(state="visible")
+            options = [
+                opt
+                for opt in rule_select.locator("option").evaluate_all("els => els.map(e => e.value)")
+                if opt and opt != "all"
+            ]
+            assert options, "Expected at least one violation rule option"
+            chosen_rule = options[0]
+            rule_select.select_option(chosen_rule)
+            with page.expect_response("**/api/v1/check*") as check_resp:
+                page.click("#vio-rerun-btn")
+            assert check_resp.value.status == 200
+            expect(rule_select).to_have_value(chosen_rule)
+
+            # 3. Undo toast uses err variant when verification fails or is missing
+            page.route(
+                "**/api/v1/remediations/history",
+                lambda route: route.fulfill(
+                    status=200,
+                    json={
+                        "transactions": [
+                            {
+                                "tx_id": "tx-undo-fail",
+                                "timestamp": "2026-12-31T00:00:00Z",
+                                "applied_files": ["src/ecommerce/domain.py"],
+                                "status": "applied",
+                                "proposal_count": 1,
+                            }
+                        ]
+                    },
+                ),
+            )
+            page.route(
+                "**/api/v1/remediations/undo",
+                lambda route: route.fulfill(
+                    status=200,
+                    json={
+                        "status": "rolled_back",
+                        "transaction": {"tx_id": "tx-undo-fail"},
+                        "verification": {"passed": False, "message": "Violation still present after undo."},
+                    },
+                ),
+            )
+            page.goto(f"{url}#remediation", wait_until="networkidle")
+            page.click("[data-rem-mode='history']")
+            page.wait_for_selector(".btn-undo-tx", state="visible")
+            page.locator(".btn-undo-tx").first.click()
+            page.wait_for_selector("#confirm-modal-accept", state="visible")
+            with page.expect_response("**/api/v1/remediations/undo") as undo_resp:
+                page.click("#confirm-modal-accept")
+            assert undo_resp.value.status == 200
+            toast = page.locator("#toast-region .toast").last
+            toast.wait_for(state="visible")
+            assert "err" in (toast.get_attribute("class") or "").split()
+            assert "pass" not in (toast.get_attribute("class") or "").split()
+            assert "verification failed" in toast.inner_text().lower()
+
+            # 4. Dynamic config_file in Remediation Sync and baseline_file in Baselines
+            page.click("[data-rem-mode='sync']")
+            expect(page.locator("#rem-sync-title")).to_contain_text("buttress.toml")
+
+            page.goto(f"{url}#baselines", wait_until="networkidle")
+            expect(page.locator("#baseline-page-subtitle")).to_contain_text("buttress.baseline.json")
+            page.click("#btn-snapshot-baseline")
+            expect(page.locator("#confirm-modal-backdrop")).to_contain_text("buttress.baseline.json")
+            page.keyboard.press("Escape")
+
+            assert console_errors == []
+            assert page_errors == []
+        finally:
+            ctx.close()
