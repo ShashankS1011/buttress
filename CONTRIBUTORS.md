@@ -42,6 +42,7 @@ Please follow these rules when updating this file:
 - [MugdhoAI](https://github.com/MugdhoAI)
 - [namanraii](https://github.com/namanraii)
 - [Nasrin-Pherdowsi](https://github.com/Nasrin-Pherdowsi)
+- [ninur117](https://github.com/ninur117)
 - [Palak1711](https://github.com/Palak1711)
 - [pranshulrajyan](https://github.com/pranshulrajyan)
 - [priyanshi-100506](https://github.com/priyanshi-100506)
