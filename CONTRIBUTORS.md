@@ -20,6 +20,7 @@ Please follow these rules when updating this file:
 - [AadiEnd](https://github.com/AadiEnd)
 - [adiincode](https://github.com/adiincode)
 - [AnandPandey](https://github.com/AnandPandey)
+- [anjalimishra-0007](https://github.com/anjalimishra-0007)
 - [Ankitkeshri03](https://github.com/Ankitkeshri03)
 - [ayushdwivedi-stack](https://github.com/ayushdwivedi-stack)
 - [BlaZe08-Dev](https://github.com/BlaZe08-Dev)
