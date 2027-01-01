@@ -40,6 +40,7 @@ Please follow these rules when updating this file:
 - [mourya-2007](https://github.com/mourya-2007)
 - [MugdhoAI](https://github.com/MugdhoAI)
 - [namanraii](https://github.com/namanraii)
+- [Nasrin-Pherdowsi](https://github.com/Nasrin-Pherdowsi)
 - [Palak1711](https://github.com/Palak1711)
 - [pranshulrajyan](https://github.com/pranshulrajyan)
 - [priyanshi-100506](https://github.com/priyanshi-100506)
